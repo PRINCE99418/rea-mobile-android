@@ -1,5 +1,6 @@
 package com.example.domain.engine
 
+import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
 import kotlin.math.ln
@@ -9,6 +10,34 @@ object BinaryUtils {
     fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun sha256HexFile(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    fun readHeaderBytes(file: File, maxBytes: Int = 256 * 1024): ByteArray {
+        val size = minOf(file.length(), maxBytes.toLong()).toInt().coerceAtLeast(0)
+        if (size == 0) return ByteArray(0)
+        val out = ByteArray(size)
+        file.inputStream().use { input ->
+            var offset = 0
+            while (offset < size) {
+                val n = input.read(out, offset, size - offset)
+                if (n <= 0) break
+                offset += n
+            }
+            return if (offset == size) out else out.copyOf(offset)
+        }
     }
 
     fun sha256Base64UrlNoPad(bytes: ByteArray): String {

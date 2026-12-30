@@ -55,20 +55,33 @@ class ReaRepository(
 
     suspend fun analyzeUri(uri: Uri): AnalysisReport = withContext(Dispatchers.IO) {
         val fileName = resolveFileName(uri)
-        val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            var total = 0
-            while (total < maxReadBytes) {
-                val n = stream.read(buf, 0, minOf(buf.size, maxReadBytes - total))
-                if (n <= 0) break
-                out.write(buf, 0, n)
-                total += n
+        val lowerName = fileName.lowercase()
+        val isLargeArchive = lowerName.endsWith(".apk") || lowerName.endsWith(".zip") || lowerName.endsWith(".aab")
+        val report = if (isLargeArchive) {
+            val tempFile = File.createTempFile("rea_scan_", ".tmp", context.cacheDir)
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tempFile.outputStream().use { output -> input.copyTo(output, bufferSize = 16 * 1024) }
+                } ?: throw IllegalStateException("Could not open selected file.")
+                ReaAnalysisOrchestrator.analyzeFile(fileName, tempFile)
+            } finally {
+                tempFile.delete()
             }
-            out.toByteArray()
-        } ?: throw IllegalStateException("Could not open selected file.")
-
-        val report = ReaAnalysisOrchestrator.analyzeBytes(fileName, bytes)
+        } else {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                while (total < maxReadBytes) {
+                    val n = stream.read(buf, 0, minOf(buf.size, maxReadBytes - total))
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                    total += n
+                }
+                out.toByteArray()
+            } ?: throw IllegalStateException("Could not open selected file.")
+            ReaAnalysisOrchestrator.analyzeBytes(fileName, bytes)
+        }
         saveReport(report)
         report
     }
@@ -76,19 +89,7 @@ class ReaRepository(
     suspend fun analyzeSelfApk(): AnalysisReport = withContext(Dispatchers.IO) {
         val apkPath = context.applicationInfo.sourceDir
         val apkFile = File(apkPath)
-        val bytes = apkFile.inputStream().use { stream ->
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            var total = 0
-            while (total < maxReadBytes) {
-                val n = stream.read(buf, 0, minOf(buf.size, maxReadBytes - total))
-                if (n <= 0) break
-                out.write(buf, 0, n)
-                total += n
-            }
-            out.toByteArray()
-        }
-        val report = ReaAnalysisOrchestrator.analyzeBytes("REA-Mobile-self.apk", bytes)
+        val report = ReaAnalysisOrchestrator.analyzeFile("REA-Mobile-self.apk", apkFile)
         saveReport(report)
         report
     }

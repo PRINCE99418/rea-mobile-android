@@ -56,6 +56,57 @@ object ReaAnalysisOrchestrator {
         return completed.copy(rawJson = toJsonString(completed))
     }
 
+    /**
+     * Disk-backed entry point for arbitrarily large APK / ZIP files (prevents 24 MB truncation EOF).
+     */
+    fun analyzeFile(fileName: String, file: java.io.File): AnalysisReport {
+        val header = BinaryUtils.readHeaderBytes(file, 256 * 1024)
+        val lowerName = fileName.lowercase()
+        return if (ApkDexAnalyzer.isZip(header) && !lowerName.endsWith(".whl")) {
+            val sha256 = BinaryUtils.sha256HexFile(file)
+            val entropy = BinaryUtils.shannonEntropy(header)
+            val baseReport = ApkDexAnalyzer.analyzeApkOrZipFile(
+                fileName = fileName,
+                file = file,
+                sha256 = sha256,
+                entropy = entropy,
+                forceApk = lowerName.endsWith(".apk")
+            )
+            val combinedText = (baseReport.detectedUrls + baseReport.extractedStrings.take(120)).joinToString("\n")
+            val supabaseHits = SupabaseAnalyzer.analyze(combinedText)
+            val enrichedEvidence = baseReport.evidence.toMutableList()
+            if (supabaseHits.isNotEmpty() && enrichedEvidence.none { it.category.contains("Supabase", true) }) {
+                enrichedEvidence.add(
+                    EvidenceItem(
+                        category = "Supabase SDK",
+                        title = "${supabaseHits.size} Supabase/PostgREST Endpoint(s) Found",
+                        detail = supabaseHits.take(4).joinToString("\n") { "${it.method} ${it.resourcePath} (${it.filters.size} filter(s))" },
+                        confidence = EvidenceConfidence.DERIVED,
+                        sourceRef = "URL/String scan"
+                    )
+                )
+            }
+            val clusters = ArtifactClusterEngine.cluster(enrichedEvidence)
+            val completed = baseReport.copy(evidence = enrichedEvidence, clusters = clusters)
+            completed.copy(rawJson = toJsonString(completed))
+        } else {
+            val bytes = file.inputStream().use { stream ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                val limit = 24 * 1024 * 1024
+                while (total < limit) {
+                    val n = stream.read(buf, 0, minOf(buf.size, limit - total))
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                    total += n
+                }
+                out.toByteArray()
+            }
+            analyzeBytes(fileName, bytes)
+        }
+    }
+
     private fun analyzeGenericBinary(
         fileName: String,
         bytes: ByteArray,

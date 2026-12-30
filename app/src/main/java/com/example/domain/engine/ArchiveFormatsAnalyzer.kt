@@ -26,19 +26,23 @@ object ArchiveFormatsAnalyzer {
         var recordPath: String? = null
         var metadataText: String? = null
 
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
-            while (true) {
-                val entry = zis.nextEntry ?: break
-                if (!entry.isDirectory) {
-                    val data = readAllCapped(zis, 2 * 1024 * 1024)
-                    entriesMap[entry.name] = data
-                    if (entry.name.endsWith(".dist-info/RECORD")) recordPath = entry.name
-                    if (entry.name.endsWith(".dist-info/METADATA")) {
-                        metadataText = String(data, Charsets.UTF_8)
+        try {
+            ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    if (!entry.isDirectory) {
+                        val data = readAllCapped(zis, 2 * 1024 * 1024)
+                        entriesMap[entry.name] = data
+                        if (entry.name.endsWith(".dist-info/RECORD")) recordPath = entry.name
+                        if (entry.name.endsWith(".dist-info/METADATA")) {
+                            metadataText = String(data, Charsets.UTF_8)
+                        }
                     }
+                    runCatching { zis.closeEntry() }
                 }
-                zis.closeEntry()
             }
+        } catch (_: java.io.IOException) {
+            // Keep already-extracted wheel entries if the archive stream ended unexpectedly.
         }
 
         val checks = mutableListOf<WheelCheckEntry>()
