@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">REA Mobile</string>
+    <string name="app_subtitle">Reverse Engineer Anything • v7.2.0</string>
+    <string name="nav_home">Workbench</string>
+    <string name="nav_inspector">Inspector</string>
+    <string name="nav_agent">AI Agent</string>
+    <string name="nav_lab">Tools Lab</string>
+    <string name="action_pick_file">Pick File to Analyze</string>
+    <string name="action_inspect_self">Live Self-APK Scan</string>
+    <string name="action_ask_agent">Ask AI Agent</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_retry">Retry</string>
+    <string name="cd_hero_banner">REA Mobile local reverse engineering workspace banner</string>
+    <string name="cd_empty_analyses">No analyzed files yet</string>
+    <string name="cd_diff_preview">Screenshot diff preview highlighting changed pixels</string>
+</resources>

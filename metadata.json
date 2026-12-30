@@ -1,0 +1,6 @@
+{
+  "name": "REA Mobile",
+  "description": "Mobile reverse engineering toolkit inspired by morluto/rea v7.2.0 — inspect APKs, DEX, ELF binaries, JS/ASAR, Python wheels, SQLite, romfs, Amiga Hunk, strings, screenshots, and Supabase/PostgREST endpoints with an AI agent.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
